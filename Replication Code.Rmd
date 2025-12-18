@@ -1,0 +1,1391 @@
+---
+title: "ICPSR2016"
+author: "Idan"
+date: "2025-11-14"
+output: html_document
+---
+
+rm(list = ls())
+
+```{r}
+
+## Loading datasets:
+
+e <- new.env()
+load("/Users/idanfranco/Desktop/Fall 2025/BP/Research/Data/1Collaborative Multiracial Post-Election Survey/2016/ICPSR_38040/DS0001/38040-0001-Data.rda", envir = e)
+ICPSR2016 <- e[[ls(e)[1]]]
+
+e <- new.env()
+load("/Users/idanfranco/Desktop/Fall 2025/BP/Research/Data/1Collaborative Multiracial Post-Election Survey/2020/ICPSR_39096/DS0001/39096-0001-Data.rda", envir = e)
+ICPSR2020 <- e[[ls(e)[1]]]
+
+install.packages("dyplyr")
+
+```
+
+```{r}
+
+## Creating subset of non-White respondents for 2016:
+
+library(dplyr)
+
+analysis_data <- ICPSR2016 %>%
+  filter(S2_1 != 1) %>%
+  mutate(
+    partner_type = case_when(
+      C386 == "(1) White" ~ "White partner",
+      C386 %in% c(
+        "(2) Latino",
+        "(3) African American",
+        "(4) Asian American",
+        "(5) Middle Eastern or Arab",
+        "(6) American Indian/Native American",
+        "(7) Other"
+      ) ~ "Non-White partner",
+      is.na(C386) ~ "No partner",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(partner_type))
+
+```
+
+```{r}
+
+### Creating subset of non-White respondents for 2020:
+
+install.packages("dyplyr")
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+analysis_data_2020 <- ICPSR2020 %>%
+  filter(as.character(S2_RACER1) == "(0) NO TO: White") %>%
+  mutate(
+    partner_type = case_when(
+      is.na(Q746B) ~ "No partner",
+      as.character(Q746B) == "(1) White" ~ "White partner",
+      TRUE ~ "Non-White partner"
+    )
+  )
+
+analysis_data_2020 %>%
+  count(partner_type) %>%
+  mutate(pct = n / sum(n)) %>%
+  ggplot(aes(x = partner_type, y = n, fill = partner_type)) +
+  geom_col() +
+  geom_text(
+    aes(label = percent(pct, accuracy = 0.1)),
+    vjust = -0.3,
+    size = 3
+  ) +
+  labs(
+    title = "Partner Type Among Non-White Respondents (2020)",
+    x = "Partner Type",
+    y = "Number of Respondents",
+    fill = "Partner Type"
+  ) +
+  guides(fill = "none")
+
+```
+```{r}
+
+## Creating Figure 1
+
+install.packages("dyplyr")
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(scales)
+
+race_labels <- c(
+  S2_2 = "Hispanic or Latino",
+  S2_3 = "Black or African American",
+  S2_4 = "Asian American"
+)
+
+p <- analysis_data %>%
+  select(partner_type, S2_2, S2_3, S2_4) %>%
+  pivot_longer(
+    cols = S2_2:S2_4,
+    names_to = "Race",
+    values_to = "Selected"
+  ) %>%
+  mutate(
+    Selected = as.character(Selected),
+    Selected = grepl("^\\(1\\)|\\b1\\b|\\byes\\b|\\btrue\\b", tolower(Selected))
+  ) %>%
+  filter(Selected) %>%
+  group_by(partner_type, Race) %>%
+  summarise(n = n(), .groups = "drop_last") %>%
+  mutate(pct = n / sum(n)) %>%
+  ungroup() %>%
+  ggplot(aes(x = partner_type, y = n, fill = Race)) +
+  geom_col() +
+  geom_text(
+    aes(label = percent(pct, accuracy = 0.1)),
+    position = position_stack(vjust = 0.5),
+    size = 3
+  ) +
+  scale_fill_discrete(labels = race_labels) +
+  labs(
+    title = "Partner Type Among Minority Respondents by Race/Ethnicity (2016)",
+    x = "Partner Type",
+    y = "Number of Respondents",
+    fill = "Respondent Race/Ethnicity"
+  )
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure1.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Creating Figure 2
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(scales)
+
+race_labels <- c(
+  S2_RACER2 = "Hispanic or Latino",
+  S2_RACER3 = "Black or African American",
+  S2_RACER4 = "Asian American"
+)
+
+p <- analysis_data_2020 %>%
+  select(partner_type, S2_RACER2, S2_RACER3, S2_RACER4) %>%
+  pivot_longer(
+    cols = S2_RACER2:S2_RACER4,
+    names_to = "Race",
+    values_to = "Selected"
+  ) %>%
+  mutate(
+    Selected = as.character(Selected),
+    Selected = grepl("^\\(1\\)|\\b1\\b|\\byes\\b|\\btrue\\b", tolower(Selected))
+  ) %>%
+  filter(Selected) %>%
+  group_by(partner_type, Race) %>%
+  summarise(n = n(), .groups = "drop_last") %>%
+  mutate(pct = n / sum(n)) %>%
+  ungroup() %>%
+  ggplot(aes(x = partner_type, y = n, fill = Race)) +
+  geom_col() +
+  geom_text(
+    aes(label = percent(pct, accuracy = 0.1)),
+    position = position_stack(vjust = 0.5),
+    size = 3
+  ) +
+  scale_fill_discrete(labels = race_labels) +
+  labs(
+    title = "Partner Type Among Minority Respondents by Race/Ethnicity (2020)",
+    x = "Partner Type",
+    y = "Number of Respondents",
+    fill = "Respondent Race/Ethnicity"
+  )
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure2.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Identity Blacks 2020
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+black_partners_q271_recoded <- analysis_data_2020 %>%
+  filter(
+    S2_RACER3 == "(1) Black or African American",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q271)
+  ) %>%
+  mutate(
+    Q271_3cat = case_when(
+      Q271 %in% c("(1) Extremely important", "(2) Very important") ~ "High",
+      Q271 == "(3) Moderately important" ~ "Medium",
+      Q271 %in% c("(4) Slightly important", "(5) Not at all important") ~ "Low"
+    ),
+    Q271_3cat = factor(Q271_3cat, levels = c("Low", "Medium", "High"))
+  )
+
+p <- ggplot(
+  black_partners_q271_recoded,
+  aes(x = Q271_3cat, fill = partner_type)
+) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = percent) +
+  labs(
+    title = "Importance of Racial and Ethnic Identity by Partner Type (2020)",
+    subtitle = "Black respondents",
+    x = "Importance of Racial and Ethnic Identity",
+    y = "Percent",
+    fill = "Partner Type"
+  )
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure3.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Chi-square for Identity Blacks 2016
+
+library(dplyr)
+
+black_partners_q271_data <- analysis_data_2020 %>%
+  filter(
+    S2_RACER3 == "(1) Black or African American",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q271)
+  ) %>%
+  mutate(
+    Q271_3cat = case_when(
+      Q271 %in% c("(1) Extremely important", "(2) Very important") ~ "High",
+      Q271 == "(3) Moderately important" ~ "Medium",
+      Q271 %in% c("(4) Slightly important", "(5) Not at all important") ~ "Low",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(Q271_3cat), !is.na(partner_type)) %>%
+  droplevels()
+
+tab_q271 <- table(black_partners_q271_data$partner_type, black_partners_q271_data$Q271_3cat)
+print(tab_q271)
+
+chisq.test(tab_q271)
+
+```
+
+```{r}
+
+## Identity Blacks 2020 + cross pressures
+
+library(dplyr)
+library(MASS)
+
+model_data_2020_q271_adj <- analysis_data_2020 %>%
+  mutate(
+    partner_type = factor(partner_type, levels = c("Non-White partner", "White partner"))
+  ) %>%
+  filter(
+    S2_RACER3 == "(1) Black or African American",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q271),
+    S3B %in% c("(1) Man", "(2) Woman"),
+    Q43 %in% c("(1) Very Liberal", "(2) Somewhat Liberal", "(3) Moderate",
+               "(4) Somewhat Conservative", "(5) Very Conservative"),
+    Q813 %in% c("(01) Less than $20,000", "(02) $20,000 to $29,999",
+                "(03) $30,000 to $39,999", "(04) $40,000 to $49,999",
+                "(05) $50,000 to $59,999", "(06) $60,000 to $69,999",
+                "(07) $70,000 to $79,999", "(08) $80,000 to $89,999",
+                "(09) $90,000 to $99,999", "(10) $100,000 to $149,999",
+                "(11) $150,000 to $199,999", "(12) $200,000 or more")
+  ) %>%
+  mutate(
+    Q271_3cat = case_when(
+      Q271 %in% c("(1) Extremely important", "(2) Very important") ~ "High",
+      Q271 == "(3) Moderately important" ~ "Medium",
+      Q271 %in% c("(4) Slightly important", "(5) Not at all important") ~ "Low",
+      TRUE ~ NA_character_
+    ),
+    Q271_3cat = factor(Q271_3cat, levels = c("Low", "Medium", "High"), ordered = TRUE),
+
+    partner_type = droplevels(factor(partner_type)),
+    gender = droplevels(factor(S3B)),
+
+    ideology_num = case_when(
+      Q43 == "(1) Very Liberal"          ~ 1,
+      Q43 == "(2) Somewhat Liberal"      ~ 2,
+      Q43 == "(3) Moderate"              ~ 3,
+      Q43 == "(4) Somewhat Conservative" ~ 4,
+      Q43 == "(5) Very Conservative"     ~ 5,
+      TRUE ~ NA_real_
+    ),
+
+    income_num = case_when(
+      Q813 == "(01) Less than $20,000"          ~ 1,
+      Q813 == "(02) $20,000 to $29,999"         ~ 2,
+      Q813 == "(03) $30,000 to $39,999"         ~ 3,
+      Q813 == "(04) $40,000 to $49,999"         ~ 4,
+      Q813 == "(05) $50,000 to $59,999"         ~ 5,
+      Q813 == "(06) $60,000 to $69,999"         ~ 6,
+      Q813 == "(07) $70,000 to $79,999"         ~ 7,
+      Q813 == "(08) $80,000 to $89,999"         ~ 8,
+      Q813 == "(09) $90,000 to $99,999"         ~ 9,
+      Q813 == "(10) $100,000 to $149,999"       ~ 10,
+      Q813 == "(11) $150,000 to $199,999"       ~ 11,
+      Q813 == "(12) $200,000 or more"           ~ 12,
+      TRUE ~ NA_real_
+    )
+  ) %>%
+  filter(
+    !is.na(Q271_3cat),
+    !is.na(ideology_num),
+    !is.na(income_num)
+  ) %>%
+  droplevels()
+
+if (nlevels(model_data_2020_q271_adj$partner_type) < 2) {
+  stop("partner_type has <2 levels after filtering")
+}
+
+model_q271_adj <- polr(
+  Q271_3cat ~ partner_type + gender + ideology_num + income_num,
+  data = model_data_2020_q271_adj,
+  Hess = TRUE
+)
+
+summary(model_q271_adj)
+
+```
+```{r}
+
+## Coefficient plot for Identity Blacks 2020
+
+library(broom)
+library(dplyr)
+library(ggplot2)
+
+coef_df_q271 <- broom::tidy(model_q271_adj, conf.int = TRUE, conf.level = 0.95) %>%
+  filter(!grepl("\\|", term)) %>%
+  mutate(
+    term = recode(term,
+      "partner_typeWhite partner" = "White partner (vs. Non-White)",
+      "gender(2) Woman"           = "Woman (vs. Man)",
+      "ideology_num"              = "Ideology (1-5)",
+      "income_num"                = "Income (1-12)"
+    ),
+    term = factor(term, levels = rev(term))
+  )
+
+p_q271 <- ggplot(coef_df_q271, aes(x = estimate, y = term)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_point(size = 2) +
+  geom_errorbar(
+    aes(xmin = conf.low, xmax = conf.high),
+    width = 0.2,
+    orientation = "y"
+  ) +
+  labs(
+    x = "Coefficient (log-odds, proportional odds model)",
+    y = NULL,
+    title = "Coefficient plot: Racial and Ethnic identity importance (2020, Black respondents)",
+    subtitle = "Ordered logistic regression"
+  ) +
+  theme_minimal()
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure5.png",
+  plot = p_q271,
+  width = 10,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Identity Latinos 2020
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+latino_partners_q271_recoded <- analysis_data_2020 %>%
+  filter(
+    S2_RACER2 == "(1) Hispanic or Latino",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q271)
+  ) %>%
+  mutate(
+    Q271_3cat = case_when(
+      Q271 %in% c("(1) Extremely important", "(2) Very important") ~ "High",
+      Q271 == "(3) Moderately important" ~ "Medium",
+      Q271 %in% c("(4) Slightly important", "(5) Not at all important") ~ "Low"
+    ),
+    Q271_3cat = factor(Q271_3cat, levels = c("Low", "Medium", "High"))
+  )
+
+p <- ggplot(
+  latino_partners_q271_recoded,
+  aes(x = Q271_3cat, fill = partner_type)
+) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = percent) +
+  labs(
+    title = "Importance of Racial and Ethnic Identity by Partner Type (2020)",
+    subtitle = "Latino respondents",
+    x = "Importance of Racial and Ethnic Identity",
+    y = "Percent",
+    fill = "Partner Type"
+  )
+
+print(p)
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure4.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Chi-squared test for identity importance (2020, Latino respondents)
+
+library(dplyr)
+
+latino_partners_identity_data <- analysis_data_2020 %>%
+  filter(
+    S2_RACER2 == "(1) Hispanic or Latino",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q271)
+  ) %>%
+  mutate(
+    identity_3cat = case_when(
+      Q271 %in% c("(1) Extremely important", "(2) Very important") ~ "High",
+      Q271 == "(3) Moderately important" ~ "Medium",
+      Q271 %in% c("(4) Slightly important", "(5) Not at all important") ~ "Low",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(identity_3cat), !is.na(partner_type)) %>%
+  droplevels()
+
+tab_identity <- table(latino_partners_identity_data$partner_type, latino_partners_identity_data$identity_3cat)
+print(tab_identity)
+
+chisq.test(tab_identity)
+
+```
+
+```{r}
+
+## Identity Latinos 2020 + cross pressures:
+
+library(dplyr)
+library(MASS)
+
+model_data_2020_identity_adj <- analysis_data_2020 %>%
+  mutate(
+    partner_type = factor(partner_type, levels = c("Non-White partner", "White partner"))
+  ) %>%
+  filter(
+    S2_RACER2 == "(1) Hispanic or Latino",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q271),
+    S3B %in% c("(1) Man", "(2) Woman"),
+    Q43 %in% c("(1) Very Liberal", "(2) Somewhat Liberal", "(3) Moderate",
+               "(4) Somewhat Conservative", "(5) Very Conservative"),
+    Q813 %in% c("(01) Less than $20,000", "(02) $20,000 to $29,999",
+                "(03) $30,000 to $39,999", "(04) $40,000 to $49,999",
+                "(05) $50,000 to $59,999", "(06) $60,000 to $69,999",
+                "(07) $70,000 to $79,999", "(08) $80,000 to $89,999",
+                "(09) $90,000 to $99,999", "(10) $100,000 to $149,999",
+                "(11) $150,000 to $199,999", "(12) $200,000 or more")
+  ) %>%
+  mutate(
+    # 3-category outcome (ordered)
+    identity_3cat = case_when(
+      Q271 %in% c("(1) Extremely important", "(2) Very important") ~ "High",
+      Q271 == "(3) Moderately important" ~ "Medium",
+      Q271 %in% c("(4) Slightly important", "(5) Not at all important") ~ "Low",
+      TRUE ~ NA_character_
+    ),
+    identity_3cat = factor(identity_3cat, levels = c("Low", "Medium", "High"), ordered = TRUE),
+
+    partner_type = droplevels(factor(partner_type)),
+    gender = droplevels(factor(S3B)),
+
+    ideology_num = case_when(
+      Q43 == "(1) Very Liberal"          ~ 1,
+      Q43 == "(2) Somewhat Liberal"      ~ 2,
+      Q43 == "(3) Moderate"              ~ 3,
+      Q43 == "(4) Somewhat Conservative" ~ 4,
+      Q43 == "(5) Very Conservative"     ~ 5,
+      TRUE ~ NA_real_
+    ),
+
+    income_num = case_when(
+      Q813 == "(01) Less than $20,000"          ~ 1,
+      Q813 == "(02) $20,000 to $29,999"         ~ 2,
+      Q813 == "(03) $30,000 to $39,999"         ~ 3,
+      Q813 == "(04) $40,000 to $49,999"         ~ 4,
+      Q813 == "(05) $50,000 to $59,999"         ~ 5,
+      Q813 == "(06) $60,000 to $69,999"         ~ 6,
+      Q813 == "(07) $70,000 to $79,999"         ~ 7,
+      Q813 == "(08) $80,000 to $89,999"         ~ 8,
+      Q813 == "(09) $90,000 to $99,999"         ~ 9,
+      Q813 == "(10) $100,000 to $149,999"       ~ 10,
+      Q813 == "(11) $150,000 to $199,999"       ~ 11,
+      Q813 == "(12) $200,000 or more"           ~ 12,
+      TRUE ~ NA_real_
+    )
+  ) %>%
+  filter(
+    !is.na(identity_3cat),
+    !is.na(ideology_num),
+    !is.na(income_num)
+  ) %>%
+  droplevels()
+
+if (nlevels(model_data_2020_identity_adj$partner_type) < 2) {
+  stop("partner_type has <2 levels after filtering")
+}
+
+model_identity_adj <- polr(
+  identity_3cat ~ partner_type + gender + ideology_num + income_num,
+  data = model_data_2020_identity_adj,
+  Hess = TRUE
+)
+
+summary(model_identity_adj)
+
+```
+
+```{r}
+
+## Coefficient plot for Identity Latinos 2020
+
+library(broom)
+library(dplyr)
+library(ggplot2)
+
+coef_df_identity <- broom::tidy(model_identity_adj, conf.int = TRUE, conf.level = 0.95) %>%
+  filter(!grepl("\\|", term)) %>%
+  mutate(
+    term = recode(term,
+      "partner_typeWhite partner" = "White partner (vs. Non-White)",
+      "gender(2) Woman"           = "Woman (vs. Man)",
+      "ideology_num"              = "Ideology (1-5)",
+      "income_num"                = "Income (1-12)"
+    ),
+    term = factor(term, levels = rev(term))
+  )
+
+p_identity <- ggplot(coef_df_identity, aes(x = estimate, y = term)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_point(size = 2) +
+  geom_errorbar(
+    aes(xmin = conf.low, xmax = conf.high),
+    width = 0.2,
+    orientation = "y"
+  ) +
+  labs(
+    x = "Coefficient (log-odds, proportional odds model)",
+    y = NULL,
+    title = "Coefficient plot: Importance of Racial and Ethnic identity (2020, Latino respondents)",
+    subtitle = "Ordered logistic regression"
+  ) +
+  theme_minimal()
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure6.png",
+  plot = p_identity,
+  width = 10,
+  height = 6
+)
+
+print(p_identity)
+
+```
+
+```{r}
+
+## Support for BLM (2016) + Creating Figure 7
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+black_partners_c228_recoded <- analysis_data %>%
+  filter(
+    S2_3 == 1,
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(C228)
+  ) %>%
+  mutate(
+    C228_3cat = case_when(
+      C228 %in% c("(1) Strongly support", "(2) Somewhat support") ~ "Support",
+      C228 == "(3) Neither support or oppose" ~ "Middle",
+      C228 %in% c("(4) Somewhat oppose", "(5) Strongly oppose") ~ "Oppose"
+    )
+  ) %>%
+  filter(!is.na(C228_3cat)) %>%
+  mutate(
+    C228_3cat = factor(C228_3cat, levels = c("Oppose", "Middle", "Support"))
+  )
+
+tab_c228_3cat <- table(
+  black_partners_c228_recoded$C228_3cat,
+  black_partners_c228_recoded$partner_type
+)
+
+print(tab_c228_3cat)
+
+if (sum(tab_c228_3cat) > 0) {
+  print(chisq.test(tab_c228_3cat))
+}
+
+p <- ggplot(
+  black_partners_c228_recoded,
+  aes(x = C228_3cat, fill = partner_type)
+) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = percent) +
+  labs(
+    title = "Support for Black Lives Matter Activism by Partner Type (2016)",
+    subtitle = "Black respondents",
+    x = "Support for Black Lives Matter",
+    y = "Percent",
+    fill = "Partner Type"
+  )
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure7.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+prop.table(tab_c228_3cat, margin = 2)
+
+```
+
+```{r}
+
+## BLM 2016, with cross pressures:
+
+library(dplyr)
+library(MASS)
+
+model_data <- analysis_data %>%
+  filter(
+    S2_3 == 1,
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(C228),
+    S3 %in% c("(1) Female", "(2) Male"),
+    C31 %in% c("(1) Very Liberal", "(2) Somewhat Liberal", "(3) Moderate",
+               "(4) Somewhat Conservative", "(5) Very Conservative"),
+    C383 %in% c("(01) Less than $20,000", "(02) $20,000 to $29,999",
+                "(03) $30,000 to $39,999", "(04) $40,000 to $49,999",
+                "(05) $50,000 to $59,999", "(06) $60,000 to $69,999",
+                "(07) $70,000 to $79,999", "(08) $80,000 to $89,999",
+                "(09) $90,000 to $99,999", "(10) $100,000 to $149,999",
+                "(11) $150,000 to $199,999", "(12) $200,000 or more")
+  ) %>%
+  mutate(
+    C228_3cat = case_when(
+      C228 %in% c("(1) Strongly support", "(2) Somewhat support") ~ "Support",
+      C228 == "(3) Neither support or oppose" ~ "Middle",
+      C228 %in% c("(4) Somewhat oppose", "(5) Strongly oppose") ~ "Oppose",
+      TRUE ~ NA_character_
+    ),
+    C228_3cat = factor(
+      C228_3cat,
+      levels = c("Oppose", "Middle", "Support"),
+      ordered = TRUE
+    ),
+
+    partner_type = droplevels(factor(partner_type)),
+    gender       = droplevels(factor(S3)),
+
+    ideology_num = case_when(
+      C31 == "(1) Very Liberal"          ~ 1,
+      C31 == "(2) Somewhat Liberal"      ~ 2,
+      C31 == "(3) Moderate"              ~ 3,
+      C31 == "(4) Somewhat Conservative" ~ 4,
+      C31 == "(5) Very Conservative"     ~ 5,
+      TRUE                               ~ NA_real_
+    ),
+
+    income_num = case_when(
+      C383 == "(01) Less than $20,000"          ~ 1,
+      C383 == "(02) $20,000 to $29,999"         ~ 2,
+      C383 == "(03) $30,000 to $39,999"         ~ 3,
+      C383 == "(04) $40,000 to $49,999"         ~ 4,
+      C383 == "(05) $50,000 to $59,999"         ~ 5,
+      C383 == "(06) $60,000 to $69,999"         ~ 6,
+      C383 == "(07) $70,000 to $79,999"         ~ 7,
+      C383 == "(08) $80,000 to $89,999"         ~ 8,
+      C383 == "(09) $90,000 to $99,999"         ~ 9,
+      C383 == "(10) $100,000 to $149,999"       ~ 10,
+      C383 == "(11) $150,000 to $199,999"       ~ 11,
+      C383 == "(12) $200,000 or more"           ~ 12,
+      TRUE                                      ~ NA_real_
+    )
+  ) %>%
+  filter(
+    !is.na(C228_3cat),
+    !is.na(ideology_num),
+    !is.na(income_num)
+  ) %>%
+  droplevels()
+
+model_c228_cont <- polr(
+  C228_3cat ~ partner_type + gender + ideology_num + income_num,
+  data = model_data,
+  Hess = TRUE
+)
+
+summary(model_c228_cont)
+
+```
+```{r}
+
+## Creating coefficient plot for the previous analysis:
+
+library(broom)
+library(dplyr)
+library(ggplot2)
+
+coef_df <- broom::tidy(model_c228_cont, conf.int = TRUE, conf.level = 0.95) %>%
+  filter(!grepl("\\|", term)) %>%
+  mutate(
+    term = recode(term,
+      "partner_typeWhite partner" = "White partner (vs. Non-White)",
+      "gender(2) Male"            = "Male (vs. Female)",
+      "ideology_num"              = "Ideology (1-5)",
+      "income_num"                = "Income (1-12)"
+    ),
+    term = factor(term, levels = rev(term))
+  )
+
+p <- ggplot(coef_df, aes(x = estimate, y = term)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_point(size = 2) +
+  geom_errorbar(
+    aes(xmin = conf.low, xmax = conf.high),
+    width = 0.2,
+    orientation = "y"
+  ) +
+  labs(
+    x = "Coefficient (log-odds, proportional odds model)",
+    y = NULL,
+    title = "Coefficient plot: support for BLM (2016)",
+    subtitle = "Ordered logistic regression"
+  ) +
+  theme_minimal()
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure8.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Support for BLM (2020) + Creating Figure 9
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+black_partners_q358_recoded <- analysis_data_2020 %>%
+  filter(
+    S2_RACER3 == "(1) Black or African American",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q358)
+  ) %>%
+  mutate(
+    Q358_3cat = case_when(
+      Q358 %in% c("(1) Strongly support", "(2) Somewhat support") ~ "Support",
+      Q358 == "(3) Neither support nor oppose" ~ "Middle",
+      Q358 %in% c("(4) Somewhat oppose", "(5) Strongly oppose") ~ "Oppose"
+    )
+  ) %>%
+  filter(!is.na(Q358_3cat)) %>%
+  mutate(
+    Q358_3cat = factor(Q358_3cat, levels = c("Oppose", "Middle", "Support"))
+  )
+
+tab_q358_3cat <- table(
+  black_partners_q358_recoded$Q358_3cat,
+  black_partners_q358_recoded$partner_type
+)
+
+if (sum(tab_q358_3cat) > 0) {
+  print(chisq.test(tab_q358_3cat))
+}
+
+p <- ggplot(
+  black_partners_q358_recoded,
+  aes(x = Q358_3cat, fill = partner_type)
+) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = percent) +
+  labs(
+    title = "Support for Black Lives Matter Activism by Partner Type (2020)",
+    subtitle = "Black respondents",
+    x = "Support for Black Lives Matter",
+    y = "Percent",
+    fill = "Partner Type"
+  )
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure9.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+prop.table(tab_q358_3cat, margin = 2)
+
+```
+
+```{r}
+
+## BLM 2020, with cross pressures:
+
+library(dplyr)
+library(MASS)
+
+model_data_2020 <- analysis_data_2020 %>%
+  filter(
+    S2_RACER3 == "(1) Black or African American",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q358),
+    S3B %in% c("(1) Man", "(2) Woman"),
+    Q43 %in% c("(1) Very Liberal", "(2) Somewhat Liberal", "(3) Moderate",
+               "(4) Somewhat Conservative", "(5) Very Conservative"),
+    Q813 %in% c("(01) Less than $20,000", "(02) $20,000 to $29,999",
+                "(03) $30,000 to $39,999", "(04) $40,000 to $49,999",
+                "(05) $50,000 to $59,999", "(06) $60,000 to $69,999",
+                "(07) $70,000 to $79,999", "(08) $80,000 to $89,999",
+                "(09) $90,000 to $99,999", "(10) $100,000 to $149,999",
+                "(11) $150,000 to $199,999", "(12) $200,000 or more")
+  ) %>%
+  mutate(
+    Q358_3cat = case_when(
+      Q358 %in% c("(1) Strongly support", "(2) Somewhat support") ~ "Support",
+      Q358 == "(3) Neither support nor oppose" ~ "Middle",
+      Q358 %in% c("(4) Somewhat oppose", "(5) Strongly oppose") ~ "Oppose",
+      TRUE ~ NA_character_
+    ),
+    Q358_3cat = factor(
+      Q358_3cat,
+      levels = c("Oppose", "Middle", "Support"),
+      ordered = TRUE
+    ),
+
+    partner_type = droplevels(factor(partner_type)),
+    gender       = droplevels(factor(S3B)),
+
+    ## numeric ideology 1–5 (Very Liberal = 1, Very Conservative = 5)
+    ideology_num = case_when(
+      Q43 == "(1) Very Liberal"          ~ 1,
+      Q43 == "(2) Somewhat Liberal"      ~ 2,
+      Q43 == "(3) Moderate"              ~ 3,
+      Q43 == "(4) Somewhat Conservative" ~ 4,
+      Q43 == "(5) Very Conservative"     ~ 5,
+      TRUE                               ~ NA_real_
+    ),
+
+    income_num = case_when(
+      Q813 == "(01) Less than $20,000"          ~ 1,
+      Q813 == "(02) $20,000 to $29,999"         ~ 2,
+      Q813 == "(03) $30,000 to $39,999"         ~ 3,
+      Q813 == "(04) $40,000 to $49,999"         ~ 4,
+      Q813 == "(05) $50,000 to $59,999"         ~ 5,
+      Q813 == "(06) $60,000 to $69,999"         ~ 6,
+      Q813 == "(07) $70,000 to $79,999"         ~ 7,
+      Q813 == "(08) $80,000 to $89,999"         ~ 8,
+      Q813 == "(09) $90,000 to $99,999"         ~ 9,
+      Q813 == "(10) $100,000 to $149,999"       ~ 10,
+      Q813 == "(11) $150,000 to $199,999"       ~ 11,
+      Q813 == "(12) $200,000 or more"           ~ 12,
+      TRUE                                      ~ NA_real_
+    )
+  ) %>%
+  filter(
+    !is.na(Q358_3cat),
+    !is.na(ideology_num),
+    !is.na(income_num)
+  ) %>%
+  droplevels()
+
+model_q358 <- polr(
+  Q358_3cat ~ partner_type + gender + ideology_num + income_num,
+  data = model_data_2020,
+  Hess = TRUE
+)
+
+summary(model_q358)
+
+```
+```{r}
+
+## Creating coefficient plot for the previous analysis:
+
+library(broom)
+library(dplyr)
+library(ggplot2)
+
+coef_df_2020 <- broom::tidy(model_q358, conf.int = TRUE, conf.level = 0.95) %>%
+  filter(!grepl("\\|", term)) %>%
+  mutate(
+    term = recode(term,
+      "partner_typeWhite partner" = "White partner (vs. Non-White)",
+      "gender(2) Woman"           = "Woman (vs. Man)",
+      "ideology_num"              = "Ideology (1-5)",
+      "income_num"                = "Income (1-12)"
+    ),
+    term = factor(term, levels = rev(term))
+  )
+
+p_2020 <- ggplot(coef_df_2020, aes(x = estimate, y = term)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_point(size = 2) +
+  geom_errorbar(
+    aes(xmin = conf.low, xmax = conf.high),
+    width = 0.2,
+    orientation = "y"
+  ) +
+  labs(
+    x = "Coefficient (log-odds, proportional odds model)",
+    y = NULL,
+    title = "Coefficient plot: support for BLM (2020, Black respondents)",
+    subtitle = "Ordered logistic regression"
+  ) +
+  theme_minimal()
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure10.png",
+  plot = p_2020,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Immigrants' rights 2016
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+latino_partners_l300_plot <- analysis_data %>%
+  filter(
+    S2_2 == 1,
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(L300)
+  ) %>%
+  mutate(
+    L300_bin = case_when(
+      L300 %in% c("(1) Strongly support", "(2) Somewhat support") ~ "Support",
+      L300 %in% c("(4) Somewhat oppose", "(5) Strongly oppose") ~ "Oppose"
+    ),
+    L300_bin = factor(L300_bin, levels = c("Oppose", "Support")),
+    partner_type = droplevels(factor(partner_type))
+  ) %>%
+  filter(!is.na(L300_bin)) %>%
+  droplevels()
+
+p <- ggplot(
+  latino_partners_l300_plot,
+  aes(x = L300_bin, fill = partner_type)
+) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = percent) +
+  labs(
+    title = "Support for Immigrant Rights Activism by Partner Type (2016)",
+    subtitle = "Latino respondents",
+    x = "Support for Immigrant Rights Activism",
+    y = "Percent",
+    fill = "Partner Type"
+  )
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure11.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Chi-squared test for Immigrants' rights 2016:
+
+library(dplyr)
+
+latino_partners_l300_data <- analysis_data %>%
+  filter(
+    S2_2 == 1,
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(L300)
+  ) %>%
+  mutate(
+    L300_bin = case_when(
+      L300 %in% c("(1) Strongly support", "(2) Somewhat support") ~ "Support",
+      L300 %in% c("(4) Somewhat oppose", "(5) Strongly oppose") ~ "Oppose",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(L300_bin), !is.na(partner_type)) %>%
+  droplevels()
+
+tab_l300 <- table(latino_partners_l300_data$partner_type, latino_partners_l300_data$L300_bin)
+print(tab_l300)
+
+chisq.test(tab_l300)
+
+```
+
+```{r}
+
+## Immigrants' rights 2016 + cross pressures
+
+library(dplyr)
+library(MASS)
+
+model_data_2016_l300_adj <- analysis_data %>%
+  mutate(
+    partner_type = factor(partner_type, levels = c("Non-White partner", "White partner"))
+  ) %>%
+  filter(
+    S2_2 == 1,
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(L300),
+    as.character(S3) %in% c("(1) Female", "(2) Male"),
+    as.character(C31) %in% c("(1) Very Liberal", "(2) Somewhat Liberal", "(3) Moderate",
+                             "(4) Somewhat Conservative", "(5) Very Conservative"),
+    as.character(C383) %in% c("(01) Less than $20,000", "(02) $20,000 to $29,999",
+                              "(03) $30,000 to $39,999", "(04) $40,000 to $49,999",
+                              "(05) $50,000 to $59,999", "(06) $60,000 to $69,999",
+                              "(07) $70,000 to $79,999", "(08) $80,000 to $89,999",
+                              "(09) $90,000 to $99,999", "(10) $100,000 to $149,999",
+                              "(11) $150,000 to $199,999", "(12) $200,000 or more")
+  ) %>%
+  mutate(
+    L300_bin = case_when(
+      L300 %in% c("(1) Strongly support", "(2) Somewhat support") ~ "Support",
+      L300 %in% c("(4) Somewhat oppose", "(5) Strongly oppose") ~ "Oppose",
+      TRUE ~ NA_character_
+    ),
+    L300_bin = factor(L300_bin, levels = c("Oppose", "Support")),
+
+    partner_type = droplevels(factor(partner_type)),
+    gender = droplevels(factor(as.character(S3))),
+
+    ideology_num = case_when(
+      as.character(C31) == "(1) Very Liberal"          ~ 1,
+      as.character(C31) == "(2) Somewhat Liberal"      ~ 2,
+      as.character(C31) == "(3) Moderate"              ~ 3,
+      as.character(C31) == "(4) Somewhat Conservative" ~ 4,
+      as.character(C31) == "(5) Very Conservative"     ~ 5,
+      TRUE ~ NA_real_
+    ),
+
+    income_num = case_when(
+      as.character(C383) == "(01) Less than $20,000"          ~ 1,
+      as.character(C383) == "(02) $20,000 to $29,999"         ~ 2,
+      as.character(C383) == "(03) $30,000 to $39,999"         ~ 3,
+      as.character(C383) == "(04) $40,000 to $49,999"         ~ 4,
+      as.character(C383) == "(05) $50,000 to $59,999"         ~ 5,
+      as.character(C383) == "(06) $60,000 to $69,999"         ~ 6,
+      as.character(C383) == "(07) $70,000 to $79,999"         ~ 7,
+      as.character(C383) == "(08) $80,000 to $89,999"         ~ 8,
+      as.character(C383) == "(09) $90,000 to $99,999"         ~ 9,
+      as.character(C383) == "(10) $100,000 to $149,999"       ~ 10,
+      as.character(C383) == "(11) $150,000 to $199,999"       ~ 11,
+      as.character(C383) == "(12) $200,000 or more"           ~ 12,
+      TRUE ~ NA_real_
+    )
+  ) %>%
+  filter(
+    !is.na(L300_bin),
+    !is.na(ideology_num),
+    !is.na(income_num)
+  ) %>%
+  droplevels()
+
+if (nlevels(model_data_2016_l300_adj$partner_type) < 2) {
+  stop("partner_type has <2 levels after filtering")
+}
+
+model_l300_adj <- glm(
+  L300_bin ~ partner_type + gender + ideology_num + income_num,
+  data = model_data_2016_l300_adj,
+  family = binomial(link = "logit")
+)
+
+summary(model_l300_adj)
+
+```
+
+```{r}
+
+## Coefficient plot for Immigrants' rights 2016
+
+library(broom)
+library(dplyr)
+library(ggplot2)
+
+coef_df_l300 <- broom::tidy(model_l300_adj, conf.int = TRUE, conf.level = 0.95) %>%
+  filter(term != "(Intercept)") %>%
+  mutate(
+    term = recode(term,
+      "partner_typeWhite partner" = "White partner (vs. Non-White)",
+      "gender(2) Male"            = "Male (vs. Female)",
+      "ideology_num"              = "Ideology (1-5)",
+      "income_num"                = "Income (1-12)"
+    ),
+    term = factor(term, levels = rev(term))
+  )
+
+p_l300 <- ggplot(coef_df_l300, aes(x = estimate, y = term)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_point(size = 2) +
+  geom_errorbar(
+    aes(xmin = conf.low, xmax = conf.high),
+    width = 0.2,
+    orientation = "y"
+  ) +
+  labs(
+    x = "Coefficient (log-odds, binary logistic regression)",
+    y = NULL,
+    title = "Coefficient plot: Immigrant rights support (2016, Latino respondents)",
+    subtitle = "Ordered logistic regression"
+  ) +
+  theme_minimal()
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure12.png",
+  plot = p_l300,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Immigrants' rights 2020
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+
+latino_partners_q117_plot <- analysis_data_2020 %>%
+  filter(
+    S2_RACER2 == "(1) Hispanic or Latino",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q117R11)
+  ) %>%
+  mutate(
+    Q117_bin = case_when(
+      Q117R11 %in% c("(3) High Priority", "(4) Very High Priority") ~ "High priority",
+      Q117R11 %in% c("(1) Very Low Priority", "(2) Low Priority") ~ "Low priority"
+    ),
+    Q117_bin = factor(Q117_bin, levels = c("Low priority", "High priority")),
+    partner_type = droplevels(factor(partner_type))
+  ) %>%
+  filter(!is.na(Q117_bin)) %>%
+  droplevels()
+
+p <- ggplot(
+  latino_partners_q117_plot,
+  aes(x = Q117_bin, fill = partner_type)
+) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = percent) +
+  labs(
+    title = "Support for Immigrant Rights Activism by Partner Type (2016)",
+    subtitle = "Latino respondents",
+    x = "Support for Immigrant Rights Activism",
+    y = "Percent",
+    fill = "Partner Type"
+  )
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure13.png",
+  plot = p,
+  width = 8,
+  height = 6
+)
+
+```
+
+```{r}
+
+## Chi-squared test for Immigrants' rights 2020:
+
+library(dplyr)
+
+latino_partners_q117_data <- analysis_data_2020 %>%
+  filter(
+    S2_RACER2 == "(1) Hispanic or Latino",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q117R11)
+  ) %>%
+  mutate(
+    Q117_bin = case_when(
+      Q117R11 %in% c("(3) High Priority", "(4) Very High Priority") ~ "High priority",
+      Q117R11 %in% c("(1) Very Low Priority", "(2) Low Priority") ~ "Low priority",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(Q117_bin), !is.na(partner_type)) %>%
+  droplevels()
+
+tab_q117 <- table(latino_partners_q117_data$partner_type, latino_partners_q117_data$Q117_bin)
+print(tab_q117)
+
+chisq.test(tab_q117)
+
+```
+
+```{r}
+
+## Immigrants' rights 2020 + confounders (continuous ideology/income)
+
+library(dplyr)
+
+model_data_2020_q117_adj <- analysis_data_2020 %>%
+  mutate(
+    partner_type = factor(partner_type, levels = c("Non-White partner", "White partner"))
+  ) %>%
+  filter(
+    S2_RACER2 == "(1) Hispanic or Latino",
+    partner_type %in% c("White partner", "Non-White partner"),
+    !is.na(Q117R11),
+    S3B %in% c("(1) Man", "(2) Woman"),
+    Q43 %in% c("(1) Very Liberal", "(2) Somewhat Liberal", "(3) Moderate",
+               "(4) Somewhat Conservative", "(5) Very Conservative"),
+    Q813 %in% c("(01) Less than $20,000", "(02) $20,000 to $29,999",
+                "(03) $30,000 to $39,999", "(04) $40,000 to $49,999",
+                "(05) $50,000 to $59,999", "(06) $60,000 to $69,999",
+                "(07) $70,000 to $79,999", "(08) $80,000 to $89,999",
+                "(09) $90,000 to $99,999", "(10) $100,000 to $149,999",
+                "(11) $150,000 to $199,999", "(12) $200,000 or more")
+  ) %>%
+  mutate(
+    Q117_bin = case_when(
+      Q117R11 %in% c("(3) High Priority", "(4) Very High Priority") ~ "High priority",
+      Q117R11 %in% c("(1) Very Low Priority", "(2) Low Priority") ~ "Low priority",
+      TRUE ~ NA_character_
+    ),
+    Q117_bin = factor(Q117_bin, levels = c("Low priority", "High priority")),
+
+    partner_type = droplevels(factor(partner_type)),
+    gender = droplevels(factor(S3B)),
+
+    ## numeric ideology 1–5 (Very Liberal = 1, Very Conservative = 5)
+    ideology_num = case_when(
+      Q43 == "(1) Very Liberal"          ~ 1,
+      Q43 == "(2) Somewhat Liberal"      ~ 2,
+      Q43 == "(3) Moderate"              ~ 3,
+      Q43 == "(4) Somewhat Conservative" ~ 4,
+      Q43 == "(5) Very Conservative"     ~ 5,
+      TRUE ~ NA_real_
+    ),
+
+    ## numeric income 1–12 (low to high income)
+    income_num = case_when(
+      Q813 == "(01) Less than $20,000"          ~ 1,
+      Q813 == "(02) $20,000 to $29,999"         ~ 2,
+      Q813 == "(03) $30,000 to $39,999"         ~ 3,
+      Q813 == "(04) $40,000 to $49,999"         ~ 4,
+      Q813 == "(05) $50,000 to $59,999"         ~ 5,
+      Q813 == "(06) $60,000 to $69,999"         ~ 6,
+      Q813 == "(07) $70,000 to $79,999"         ~ 7,
+      Q813 == "(08) $80,000 to $89,999"         ~ 8,
+      Q813 == "(09) $90,000 to $99,999"         ~ 9,
+      Q813 == "(10) $100,000 to $149,999"       ~ 10,
+      Q813 == "(11) $150,000 to $199,999"       ~ 11,
+      Q813 == "(12) $200,000 or more"           ~ 12,
+      TRUE ~ NA_real_
+    )
+  ) %>%
+  filter(
+    !is.na(Q117_bin),
+    !is.na(ideology_num),
+    !is.na(income_num)
+  ) %>%
+  droplevels()
+
+if (nlevels(model_data_2020_q117_adj$partner_type) < 2) {
+  stop("partner_type has <2 levels after filtering")
+}
+
+model_q117_adj <- glm(
+  Q117_bin ~ partner_type + gender + ideology_num + income_num,
+  data = model_data_2020_q117_adj,
+  family = binomial(link = "logit")
+)
+
+summary(model_q117_adj)
+
+```
+
+```{r}
+
+## Coefficient plot for Immigrants' rights 2020
+
+library(broom)
+library(dplyr)
+library(ggplot2)
+
+coef_df_q117 <- broom::tidy(model_q117_adj, conf.int = TRUE, conf.level = 0.95) %>%
+  filter(term != "(Intercept)") %>%
+  mutate(
+    term = recode(term,
+      "partner_typeWhite partner" = "White partner (vs. Non-White)",
+      "gender(2) Woman"           = "Woman (vs. Man)",
+      "ideology_num"              = "Ideology (1-5)",
+      "income_num"                = "Income (1-12)"
+    ),
+    term = factor(term, levels = rev(term))
+  )
+
+p_q117 <- ggplot(coef_df_q117, aes(x = estimate, y = term)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_point(size = 2) +
+  geom_errorbar(
+    aes(xmin = conf.low, xmax = conf.high),
+    width = 0.2,
+    orientation = "y"
+  ) +
+  labs(
+    x = "Coefficient (log-odds, binary logistic regression)",
+    y = NULL,
+    title = "Coefficient plot: Issue priority (2020, Latino respondents)",
+    subtitle = "Ordered logistic regression"
+  ) +
+  theme_minimal()
+
+ggsave(
+  "/Users/idanfranco/Desktop/Fall 2025/BP/Research/Figures/Figure14.png",
+  plot = p_q117,
+  width = 8,
+  height = 6
+)
+
+```
